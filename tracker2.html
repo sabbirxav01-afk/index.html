@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>BGD COUNT </title>
+<style>
+  body { font-family: Arial; margin: 20px; background: #f9f9f9; }
+  h2 { color: #c21616; }
+  textarea { width: 100%; height: 200px; margin-bottom: 10px; font-family: monospace; }
+  button { padding: 5px 10px; margin-bottom: 10px; cursor: pointer; }
+  pre { background: white; padding: 10px; border: 1px solid #aaa; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<h2>BGD COUNT </h2>
+<p>Paste your raw order table below:</p>
+<textarea id="rawData" placeholder="Paste your table here..."></textarea>
+<br>
+<button onclick="processData()">Process Orders</button>
+<button onclick="copyOutput()">Copy Output</button>
+
+<h3>TEXTPAD FORMAT </h3>
+<pre id="output"></pre>
+
+<script>
+function processData() {
+  const text = document.getElementById('rawData').value;
+  const lines = text.split('\n').filter(l => l.trim() && !l.startsWith('#'));
+  
+  let records = [];
+
+  lines.forEach(line => {
+    const parts = line.split('\t').map(p => p.trim());
+    if(parts.length < 5) return; // skip incomplete
+    const name = parts[1];        // Name column
+    const mission = parts[2];     // Visa Type / Mission column
+    const files = parts[4].split(',').map(f => f.trim()).filter(f => f); // Web Files
+    
+    if(files.length === 0) return;
+    records.push({worker: name, mission: mission, count: files.length});
+  });
+
+  // Group by worker
+  const workerMap = {};
+  records.forEach(r => {
+    if(!workerMap[r.worker]) workerMap[r.worker] = {};
+    workerMap[r.worker][r.mission] = (workerMap[r.worker][r.mission] || 0) + r.count;
+  });
+
+  // Sort workers alphabetically
+  const sortedWorkers = Object.keys(workerMap).sort();
+
+  // Total per mission
+  const totalMission = {};
+  records.forEach(r => totalMission[r.mission] = (totalMission[r.mission] || 0) + r.count);
+  const grandTotal = records.reduce((sum, r) => sum + r.count, 0);
+
+  // Build output string
+  let output = '';
+  sortedWorkers.forEach(worker => {
+    output += worker + '\n';
+    output += '------------\n';
+    // Sort missions alphabetically
+    const missions = Object.keys(workerMap[worker]).sort();
+    missions.forEach(mission => {
+      output += mission + ' - ' + workerMap[worker][mission] + '\n';
+    });
+    output += '\n';
+  });
+
+  output += 'Total = ' + grandTotal + '\n';
+  output += '------------\n';
+  Object.keys(totalMission).sort().forEach(mission => {
+    output += mission + ' - ' + totalMission[mission] + '\n';
+  });
+
+  document.getElementById('output').textContent = output;
+}
+
+// Copy output to clipboard
+function copyOutput() {
+  const outputEl = document.getElementById('output');
+  navigator.clipboard.writeText(outputEl.textContent).then(() => {
+    alert('Output copied to clipboard!');
+  }).catch(err => {
+    alert('Failed to copy: ' + err);
+  });
+}
+</script>
+
+</body>
+</html>
